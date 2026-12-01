@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RemnaTerm</title>
+<link rel="icon" href="data:,">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+ <linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9fb0ff"/><stop offset=".55" stop-color="#6a4cf0"/><stop offset="1" stop-color="#3a24a8"/></linearGradient>
+ <symbol id="logo" viewBox="0 0 64 64"><rect x="4" y="6" width="56" height="52" rx="12" fill="url(#lg)"/><rect x="4" y="6" width="56" height="52" rx="12" fill="none" stroke="rgba(255,255,255,.35)"/><path d="m18 24 10 8-10 8" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M33 41h13" stroke="#fff" stroke-width="5" stroke-linecap="round"/></symbol>
+</defs></svg>
+
+<div class="win pre" id="win" role="application" aria-label="RemnaTerm">
+  <div class="still"></div><canvas id="fx" aria-hidden="true"></canvas>
+  <div class="tb" id="tb">
+    <button class="tbb" id="navBtn" aria-label="Меню"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M2 4h12M2 8h12M2 12h12"/></svg></button>
+    <div class="ttl" id="ttl" data-tauri-drag-region><svg viewBox="0 0 64 64"><use href="#logo"/></svg><span>RemnaTerm</span></div>
+    <nav class="tabs" id="tabs" aria-label="Открытые сессии"></nav>
+    <button class="tadd" id="tAdd" title="Новое подключение (Ctrl+K)" aria-label="Новое подключение"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M8 3v10M3 8h10"/></svg></button>
+    <button class="sbtn" id="sesBtn" title="Все сессии" hidden><span id="sesN"></span><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m4 6 4 4 4-4"/></svg></button>
+    <div class="drag" id="drag" data-tauri-drag-region></div>
+    <button class="tbb" id="lockBtn" title="Заблокировать (Ctrl+Shift+L)" aria-label="Заблокировать"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg></button>
+    <div class="caps">
+      <button id="cMin" aria-label="Свернуть"><svg viewBox="0 0 10 10"><path d="M0 5h10" stroke="currentColor"/></svg></button>
+      <button id="cMax" aria-label="Развернуть"><svg viewBox="0 0 10 10" id="cMaxI"><rect x=".5" y=".5" width="9" height="9" fill="none" stroke="currentColor"/></svg></button>
+      <button id="cClose" class="cl" aria-label="Закрыть"><svg viewBox="0 0 10 10"><path d="m0 0 10 10M10 0 0 10" stroke="currentColor"/></svg></button>
+    </div>
+  </div>
+  <div class="cnt">
+    <aside id="nav" aria-label="Серверы">
+      <form class="qa" id="qa" autocomplete="off"><input id="qaIn" placeholder="root@1.2.3.4" aria-label="Быстро добавить сервер" spellcheck="false"><button aria-label="Добавить" title="Добавить (Enter)">+</button></form>
+      <div class="qhint" id="qaHint"></div>
+      <div class="list" id="list"></div>
+      <div class="nb">
+        <button class="nbi" id="nAdd" title="Добавить сервер (Alt+N)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="2" y="3" width="12" height="4" rx="1"/><rect x="2" y="9" width="12" height="4" rx="1"/><path d="M5 5h.01M5 11h.01"/></svg><span>Добавить серверы</span></button>
+        <button class="nbi" id="nKeys" title="SSH-ключи"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="5" cy="10.5" r="3"/><path d="m7.2 8.3 6.3-6.3M11.5 4l1.8 1.8M10 5.5l1.3 1.3"/></svg><span>SSH-ключи</span></button>
+        <button class="nbi" id="nTheme" title="Оформление"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M8 1.5a6.5 6.5 0 1 0 0 13c1 0 1.4-.8 1-1.6-.5-1 .2-2 1.3-2h1.6a2.6 2.6 0 0 0 2.6-2.6C14.5 4.4 11.6 1.5 8 1.5Z"/><circle cx="5" cy="7" r=".8" fill="currentColor"/><circle cx="8" cy="4.6" r=".8" fill="currentColor"/><circle cx="11" cy="6.6" r=".8" fill="currentColor"/></svg><span>Оформление</span></button>
+        <button class="nbi" id="nSet" title="Параметры"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4"/></svg><span>Параметры</span></button>
+      </div>
+    </aside>
+    <main>
+      <section class="empty" id="empty"></section>
+      <section class="term" id="term" hidden>
+        <div class="info" id="info"></div>
+        <div class="snips" id="snips"></div>
+        <div class="termhost" id="termHost"></div>
+        <div class="tfoot"><span>Быстрые команды отправлять:</span><select id="bc" aria-label="Куда отправлять быстрые команды"></select></div>
+      </section>
+    </main>
+  </div>
+  <div class="sbar" id="sbar"></div>
+  <div class="menu" id="sesMenu"><input id="sesQ" placeholder="Найти сессию…" autocomplete="off" spellcheck="false"><ul id="sesList"></ul><div class="mf"><button id="sesOthers">Закрыть остальные</button><button id="sesAll">Закрыть все</button></div></div>
+
+  <!-- добавить / изменить сервер -->
+  <div class="ov" id="addOv"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="addH">
+    <h2 id="addH">Добавить сервер</h2><p class="s">Достаточно строки подключения — остальное заполнится само.</p>
+    <div class="seg" id="addSeg"><button data-m="one" class="act">Один сервер</button><button data-m="many">Список или ~/.ssh/config</button></div>
+    <div id="mOne"><div class="f">
+      <label class="w2">Подключение<input class="i mono" id="aConn" placeholder="root@185.22.14.10:22" spellcheck="false"></label>
+      <div class="w2 parsed" id="aParsed"></div>
+      <label>Название<input class="i" id="aName"></label>
+      <label>Группа<select class="i" id="aGrp"></select></label>
+      <label class="w2" id="aNewL" hidden>Новая группа<input class="i" id="aNew" placeholder="Например, Ноды"></label>
+      <label class="w2">Вход<select class="i" id="aAuth"></select></label>
+      <div class="w2" id="aPwRow" hidden><button class="btn" id="aPwForget">Забыть сохранённый пароль</button></div>
+    </div></div>
+    <div id="mMany" hidden><textarea class="i" id="aList" spellcheck="false" placeholder="# Панель&#10;root@185.22.14.10&#10;# Ноды&#10;nl-1 root@45.83.20.4&#10;de-1 root@91.107.3.88:2222"></textarea><div class="plist" id="aPrev"></div></div>
+    <div class="dr"><button class="btn ghost dz l" id="aDel" hidden>Удалить</button><button class="btn" data-close>Отмена</button><button class="btn pri" id="aOk">Добавить</button></div>
+  </div></div>
+  <!-- ключи -->
+  <div class="ov" id="keyOv"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="keyH">
+    <h2 id="keyH">SSH-ключи</h2><p class="s">Хранятся на этом компьютере в зашифрованном хранилище.</p><div id="keyBox"></div>
+    <div class="dr"><button class="btn" data-close>Готово</button></div>
+  </div></div>
+  <!-- пароль сервера -->
+  <div class="ov" id="pwOv"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="pwH" style="width:min(440px,100%)">
+    <h2 id="pwH">Пароль</h2><p class="s" id="pwS"></p>
+    <form id="pwF"><input class="i" type="password" id="pwIn" autocomplete="off" aria-label="Пароль сервера">
+      <label class="chk"><input type="checkbox" id="pwRem"> Запомнить пароль в хранилище</label>
+      <label class="chk" id="pwKeyL"><input type="checkbox" id="pwKey" checked> <span id="pwKeyT"></span></label>
+    </form>
+    <div class="dr"><button class="btn" data-close>Отмена</button><button class="btn pri" id="pwOk">Войти</button></div>
+  </div></div>
+  <!-- пароль ключа -->
+  <div class="ov" id="ppOv"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="ppH" style="width:min(420px,100%)">
+    <h2 id="ppH">Ключ защищён паролем</h2><p class="s">Введите пароль ключа. В хранилище ключ будет зашифрован мастер-паролем.</p>
+    <form id="ppF"><input class="i" type="password" id="ppIn" autocomplete="off" aria-label="Пароль ключа"></form>
+    <div class="dr"><button class="btn" data-close>Отмена</button><button class="btn pri" id="ppOk">Открыть ключ</button></div>
+  </div></div>
+  <!-- ключ сервера -->
+  <div class="ov" id="hkOv"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="hkH">
+    <h2 id="hkH"></h2><div id="hkB"></div>
+    <div class="dr" id="hkDr"></div>
+  </div></div>
+  <!-- быстрая команда -->
+  <div class="ov" id="snOv"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="snH">
+    <h2 id="snH">Быстрая команда</h2><p class="s">Появится кнопкой над терминалом.</p>
+    <div class="f"><label>Название<input class="i" id="snName" placeholder="Логи бота"></label><label>Где показывать<select class="i" id="snGrp"></select></label>
+    <label class="w2">Команда<input class="i mono" id="snCmd" placeholder="docker compose logs -f --tail=100 bot" spellcheck="false"></label>
+    <label class="w2 chk" style="color:var(--ink)"><input type="checkbox" id="snDz"> Спрашивать подтверждение перед запуском</label></div>
+    <div class="dr"><button class="btn" data-close>Отмена</button><button class="btn pri" id="snOk">Сохранить</button></div>
+  </div></div>
+  <!-- параметры -->
+  <div class="ov" id="setOv"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="setH">
+    <h2 id="setH">Параметры</h2><p class="s">Сохраняются на этом компьютере.</p>
+    <div class="tg"><span>Оформление<small>Темы, цвета, шрифты и размеры</small></span><button class="btn" id="sTheme">Настроить</button></div>
+    <label class="tg"><span>Windows Hello<small id="sHelloS">Разблокировать без мастер-пароля</small></span><input type="checkbox" class="sw" id="sHello"></label>
+    <label class="tg"><span>Блокировать при бездействии<small>Закрывает сессии и прячет ключи</small></span><select class="i" id="sAuto" style="width:150px"><option value="0">Никогда</option><option value="5">Через 5 минут</option><option value="15">Через 15 минут</option><option value="30">Через 30 минут</option><option value="60">Через час</option></select></label>
+    <div class="tg"><span>Заблокировать сейчас<small id="sLockS"></small></span><button class="btn" id="sLock">Заблокировать</button></div>
+    <div class="tg"><span>Удалить все данные<small>Серверы, ключи и пароль. Вы снова увидите первый запуск.</small></span><button class="btn dz" id="sReset">Удалить</button></div>
+    <p class="s" style="margin:14px 0 0;font-size:12px">RemnaTerm 0.1.0 · GPL-3.0 · github.com/f1sd/RemnaTerm</p>
+    <div class="dr"><button class="btn" data-close>Готово</button></div>
+  </div></div>
+  <div class="ov" id="cfOv"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="cfH" style="width:min(420px,100%)">
+    <h2 id="cfH"></h2><p class="s" id="cfP"></p>
+    <div class="dr"><button class="btn" data-close>Отмена</button><button class="btn pri" id="cfOk">Да</button></div>
+  </div></div>
+  <div class="ov" id="palOv"><div class="dlg pal" role="dialog" aria-modal="true" aria-label="Поиск"><input id="palIn" placeholder="Сервер, группа или команда…" autocomplete="off" spellcheck="false"><ul id="palList"></ul></div></div>
+  <div class="ov" id="shOv"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="shH">
+    <h2 id="shH">Поделиться темой</h2><p class="s">Скопируйте текст и отправьте — или вставьте чужую тему и нажмите «Применить».</p>
+    <textarea class="i" id="shT" spellcheck="false" style="min-height:180px"></textarea>
+    <div class="dr"><button class="btn l" id="shCp">Копировать</button><button class="btn" data-close>Закрыть</button><button class="btn pri" id="shOk">Применить</button></div>
+  </div></div>
+
+  <div class="dw" id="dw" role="dialog" aria-label="Оформление">
+    <div class="dwh"><h2>Оформление</h2><button id="dwX" aria-label="Закрыть">✕</button></div>
+    <div class="pv" id="pv" aria-hidden="true"></div>
+    <div class="seg" id="dwSeg"><button data-t="th" class="act">Темы</button><button data-t="bg">Фон</button><button data-t="ui">Интерфейс</button><button data-t="tm">Терминал</button></div>
+    <div class="dwb" id="dwb"></div>
+    <div class="dwf"><button class="btn" id="dwSave">Сохранить как тему</button><button class="btn" id="dwExp">Поделиться</button><button class="btn ghost" id="dwRes">Сбросить</button></div>
+  </div>
+
+  <div class="full" id="setup"></div>
+  <div class="full" id="lock"></div>
+  <div class="toast" id="toast" role="status"></div>
+</div>
+<input type="file" id="fileIn" hidden>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
