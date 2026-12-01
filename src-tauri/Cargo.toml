@@ -31,7 +31,7 @@ zeroize = { version = "1", features = ["derive"] }
 dirs = "6"
 
 [target.'cfg(windows)'.dependencies]
-windows = { version = "0.61", features = [
+windows = { version = "0.62", features = [
   "Foundation",
   "Security_Credentials_UI",
   "Win32_Foundation",
