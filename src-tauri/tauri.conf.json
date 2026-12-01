@@ -1,0 +1,61 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "RemnaTerm",
+  "version": "0.1.0",
+  "identifier": "io.github.f1sd.remnaterm",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "windows": [
+      {
+        "label": "main",
+        "title": "RemnaTerm",
+        "width": 1180,
+        "height": 760,
+        "minWidth": 480,
+        "minHeight": 400,
+        "center": true,
+        "decorations": false,
+        "shadow": true,
+        "resizable": true,
+        "visible": true
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src ipc: http://ipc.localhost; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+      "freezePrototype": true
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis", "msi"],
+    "publisher": "f1sd",
+    "copyright": "© 2026 f1sd · GPL-3.0",
+    "category": "DeveloperTool",
+    "shortDescription": "SSH-терминал для Windows 11",
+    "longDescription": "RemnaTerm — удобный SSH-терминал для работы с серверами: панель Remnawave, Telegram-бот, ноды. Ключи и пароли хранятся только на вашем компьютере в зашифрованном виде.",
+    "license": "GPL-3.0-only",
+    "licenseFile": "../LICENSE",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "windows": {
+      "webviewInstallMode": { "type": "downloadBootstrapper" },
+      "nsis": {
+        "languages": ["Russian", "English"],
+        "displayLanguageSelector": false,
+        "installMode": "currentUser"
+      },
+      "wix": { "language": ["ru-RU", "en-US"] }
+    }
+  }
+}

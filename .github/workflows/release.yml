@@ -1,0 +1,59 @@
+name: Релиз
+
+# Запускается, когда в репозиторий отправлен тег вида v0.1.0.
+# Собирает установщики для Windows из открытого кода, публикует черновик релиза,
+# прикладывает SHA256-суммы и подписанное подтверждение происхождения сборки.
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+jobs:
+  release:
+    name: Установщики для Windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Зависимости интерфейса
+        run: npm ci
+      - name: Тесты
+        working-directory: src-tauri
+        run: cargo test --locked
+      - name: Сборка и черновик релиза
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: RemnaTerm ${{ github.ref_name }}
+          releaseBody: |
+            Установщик для Windows 10 и 11: файл `RemnaTerm_…_x64-setup.exe`.
+            Проверка подлинности — в разделе «Проверка подлинности» в README.
+          releaseDraft: true
+          prerelease: false
+      - name: Контрольные суммы
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem src-tauri/target/release/bundle/nsis/*.exe, src-tauri/target/release/bundle/msi/*.msi
+          $lines = $files | ForEach-Object { "{0}  {1}" -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name }
+          $lines | Set-Content -Encoding ascii SHA256SUMS.txt
+          Get-Content SHA256SUMS.txt
+          gh release upload "${{ github.ref_name }}" SHA256SUMS.txt --clobber
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Подтверждение происхождения сборки
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            src-tauri/target/release/bundle/nsis/*.exe
+            src-tauri/target/release/bundle/msi/*.msi
