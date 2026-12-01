@@ -40,7 +40,7 @@ jobs:
         run: cargo clippy --locked -- -D warnings
       - name: Сборка установщика (проверка)
         run: npx tauri build --ci
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: remnaterm-windows-${{ github.sha }}
           path: |
