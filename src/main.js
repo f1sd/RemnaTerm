@@ -5,6 +5,7 @@
 // живёт в Rust-части и в зашифрованном хранилище; сюда приходят только
 // публичные данные: список серверов, группы, команды, публичные части ключей.
 
+import './guard.js';
 import '@xterm/xterm/css/xterm.css';
 import './fonts.js';
 import './style.css';
@@ -703,6 +704,7 @@ $('#shOk').onclick = () => {
 
 /* ================= старт ================= */
 (async function boot() {
+  window.__remnatermReady = true;
   try { S = { ...DEF_S, ...(await invoke('settings_get')) }; } catch {}
   collapsed = new Set(S.collapsed || []);
   T = { ...DEF_T, ...(S.theme || {}) };
