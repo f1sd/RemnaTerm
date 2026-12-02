@@ -87,6 +87,7 @@ gh attestation verify .\RemnaTerm_0.1.0_x64-setup.exe --repo f1sd/RemnaTerm
 | `Alt+1…9`, `Ctrl+Tab` | Переключить вкладку |
 | `Ctrl+Shift+W` | Закрыть вкладку |
 | `Ctrl+Shift+L` | Заблокировать |
+| `Ctrl+,` | Параметры и оформление |
 | `Ctrl+C` с выделением, `Ctrl+Shift+C` | Копировать |
 | `Ctrl+V`, `Ctrl+Shift+V`, правая кнопка мыши | Вставить |
 | `Enter` в отключённой вкладке | Подключиться снова |

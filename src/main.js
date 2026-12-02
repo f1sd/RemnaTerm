@@ -412,7 +412,7 @@ $('#snips').addEventListener('contextmenu', e => { const b = e.target.closest('[
 let palItems = [], palI = 0;
 function palRender() {
   const q = $('#palIn').value.toLowerCase().trim();
-  palItems = [...D.servers.map(s => ({ t: 's', id: s.id, label: s.name, sub: `${s.user}@${s.host}`, g: gOf(s.group)?.name || '' })), ...(act ? D.snippets.filter(x => !x.g || x.g === sOf(act).group).map(x => ({ t: 'c', sn: x, label: x.name, sub: x.cmd, g: 'команда' })) : []), { t: 'a', label: 'Добавить сервер', sub: 'Alt+N', g: '' }, { t: 'k', label: 'SSH-ключи', sub: '', g: '' }, { t: 'o', label: 'Оформление', sub: 'темы, цвета, шрифты', g: '' }, { t: 'p', label: 'Параметры', sub: '', g: '' }, { t: 'l', label: 'Заблокировать', sub: 'Ctrl+Shift+L', g: '' }]
+  palItems = [...D.servers.map(s => ({ t: 's', id: s.id, label: s.name, sub: `${s.user}@${s.host}`, g: gOf(s.group)?.name || '' })), ...(act ? D.snippets.filter(x => !x.g || x.g === sOf(act).group).map(x => ({ t: 'c', sn: x, label: x.name, sub: x.cmd, g: 'команда' })) : []), { t: 'a', label: 'Добавить сервер', sub: 'Alt+N', g: '' }, { t: 'k', label: 'SSH-ключи', sub: '', g: '' }, { t: 'o', label: 'Оформление', sub: 'параметры → темы, цвета, шрифты', g: '' }, { t: 'p', label: 'Параметры', sub: 'Ctrl+,', g: '' }, { t: 'l', label: 'Заблокировать', sub: 'Ctrl+Shift+L', g: '' }]
     .filter(x => !q || (x.label + ' ' + x.sub + ' ' + x.g).toLowerCase().includes(q)).slice(0, 60);
   palI = Math.min(palI, Math.max(0, palItems.length - 1));
   $('#palList').innerHTML = palItems.map((x, i) => `<li class="${i === palI ? 'act' : ''}" data-i="${i}">${esc(x.label)}<span>${esc(x.g ? x.g + ' · ' : '')}${esc(x.sub)}</span></li>`).join('') || '<li>Ничего не нашлось</li>';
@@ -425,19 +425,28 @@ $('#palIn').addEventListener('keydown', e => { if (e.key === 'ArrowDown') { e.pr
 $('#palList').onclick = e => { const l = e.target.closest('[data-i]'); if (l) palGo(+l.dataset.i); };
 
 /* ----- параметры ----- */
-function openSet() {
+/* ----- общие параметры (вкладка в панели «Параметры») ----- */
+function genHTML() {
   const hasPw = ST?.hasPassword;
-  $('#sHello').checked = !!ST?.hello; $('#sHello').disabled = !hasPw || !ST?.helloAvailable;
-  $('#sHelloS').textContent = !ST?.helloAvailable ? 'Не настроен в Windows' : !hasPw ? 'Нужен мастер-пароль' : 'Разблокировать без мастер-пароля';
-  $('#sAuto').value = String(S.autolock || 0); $('#sAuto').disabled = !hasPw;
-  $('#sLock').disabled = !hasPw; $('#sLockS').textContent = hasPw ? 'Понадобится мастер-пароль' : 'Мастер-пароль не задан';
-  openOv('#setOv');
+  const helloS = !ST?.helloAvailable ? 'Не настроен в Windows' : !hasPw ? 'Нужен мастер-пароль' : 'Разблокировать без мастер-пароля';
+  return `<div class="sub">Безопасность</div>
+    <div class="row"><span>Windows Hello<small style="display:block;text-align:left;font:12px var(--ui)">${helloS}</small></span><input type="checkbox" class="sw" id="sHello"${ST?.hello ? ' checked' : ''}${!hasPw || !ST?.helloAvailable ? ' disabled' : ''} aria-label="Windows Hello"></div>
+    <div class="row"><span>Блокировать при бездействии</span><select id="sAuto"${hasPw ? '' : ' disabled'} aria-label="Блокировать при бездействии">${[[0, 'Никогда'], [5, 'Через 5 минут'], [15, 'Через 15 минут'], [30, 'Через 30 минут'], [60, 'Через час']].map(([v, t]) => `<option value="${v}"${(S.autolock || 0) === v ? ' selected' : ''}>${t}</option>`).join('')}</select></div>
+    <div class="row"><span>Заблокировать сейчас<small style="display:block;text-align:left;font:12px var(--ui)">${hasPw ? 'Понадобится мастер-пароль' : 'Мастер-пароль не задан'}</small></span><button class="btn" id="sLock"${hasPw ? '' : ' disabled'}>Заблокировать</button></div>
+    <div class="sub">Ключи</div>
+    <div class="row"><span>SSH-ключи<small style="display:block;text-align:left;font:12px var(--ui)">${D ? D.keys.length + ' ' + plural(D.keys.length, 'ключ', 'ключа', 'ключей') : ''}</small></span><button class="btn" id="sKeys">Открыть</button></div>
+    <div class="sub">Данные</div>
+    <div class="row"><span>Удалить все данные<small style="display:block;text-align:left;font:12px var(--ui)">Серверы, ключи и пароль. Снова откроется первый запуск.</small></span><button class="btn dz" id="sReset">Удалить</button></div>
+    <p style="color:var(--mute);font-size:12px;margin:16px 0 0">RemnaTerm 0.1.0 · GPL-3.0 · github.com/f1sd/RemnaTerm</p>`;
 }
-$('#sTheme').onclick = () => { closeOv($('#setOv')); openTheme(); };
-$('#sHello').onchange = e => { const on = e.target.checked; invoke('vault_set_hello', { on }).then(refreshStatus).then(() => toast(on ? 'Windows Hello включён' : 'Windows Hello выключен')).catch(err => { e.target.checked = !on; toast(errText(err)); }); };
-$('#sAuto').onchange = e => { S.autolock = +e.target.value; saveSettings(); };
-$('#sLock').onclick = () => { closeOv($('#setOv')); lockApp(); };
-$('#sReset').onclick = () => { closeOv($('#setOv')); ask('Удалить все данные?', 'Серверы, ключи, сохранённые пароли и мастер-пароль будут удалены с этого компьютера. Отменить нельзя.', async () => { closeAllSessions(); await invoke('vault_reset').catch(e => toast(errText(e))); D = null; await refreshStatus(); startSetup(0); }, 'Удалить всё'); };
+function bindGen() {
+  $('#sHello').onchange = e => { const on = e.target.checked; invoke('vault_set_hello', { on }).then(refreshStatus).then(() => { toast(on ? 'Windows Hello включён' : 'Windows Hello выключен'); dwRender(); }).catch(err => { e.target.checked = !on; toast(errText(err)); }); };
+  $('#sAuto').onchange = e => { S.autolock = +e.target.value; saveSettings(); };
+  $('#sLock').onclick = () => { $('#dw').classList.remove('open'); lockApp(); };
+  $('#sKeys').onclick = () => { renderKeys(); openOv('#keyOv'); };
+  $('#sReset').onclick = () => ask('Удалить все данные?', 'Серверы, ключи, сохранённые пароли и мастер-пароль будут удалены с этого компьютера. Отменить нельзя.', async () => { $('#dw').classList.remove('open'); closeAllSessions(); await invoke('vault_reset').catch(e => toast(errText(e))); D = null; await refreshStatus(); startSetup(0); }, 'Удалить всё');
+}
+const openSet = () => openPanel('gen');
 
 /* ================= первый запуск ================= */
 let su = 0, playTok = 0, suDraft = '';
@@ -547,7 +556,7 @@ function enterMain() { $('#setup').classList.remove('on'); $('#lock').classList.
 /* ================= окно ================= */
 function isAppShortcut(e) {
   const k = e.key.toLowerCase(), c = e.ctrlKey || e.metaKey;
-  return (c && k === 'k') || (e.altKey && (k === 'n' || e.code === 'KeyN')) || (c && e.shiftKey && (e.code === 'KeyW' || e.code === 'KeyL')) || (e.altKey && /^Digit[1-9]$/.test(e.code)) || (c && e.code === 'Tab');
+  return (c && k === 'k') || (e.altKey && (k === 'n' || e.code === 'KeyN')) || (c && e.shiftKey && (e.code === 'KeyW' || e.code === 'KeyL')) || (c && e.code === 'Comma') || (e.altKey && /^Digit[1-9]$/.test(e.code)) || (c && e.code === 'Tab');
 }
 addEventListener('keydown', e => {
   if (!D || W.classList.contains('pre')) return; const k = e.key.toLowerCase();
@@ -557,6 +566,7 @@ addEventListener('keydown', e => {
   if (e.altKey && (k === 'n' || e.code === 'KeyN')) { e.preventDefault(); openAdd(null); }
   else if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.code === 'KeyW' && act) { e.preventDefault(); closeTab(act); }
   else if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.code === 'KeyL') { e.preventDefault(); lockApp(); }
+  else if ((e.ctrlKey || e.metaKey) && e.code === 'Comma') { e.preventDefault(); $('#dw').classList.contains('open') ? $('#dw').classList.remove('open') : openSet(); }
   else if (e.altKey && /^Digit[1-9]$/.test(e.code) && open[+e.code.slice(5) - 1]) { e.preventDefault(); act = open[+e.code.slice(5) - 1]; all(); sess.get(act)?.term.focus(); }
   else if (e.ctrlKey && e.code === 'Tab' && open.length > 1) { e.preventDefault(); const i = open.indexOf(act); act = open[(i + (e.shiftKey ? -1 : 1) + open.length) % open.length]; all(); sess.get(act)?.term.focus(); }
 });
@@ -598,7 +608,7 @@ $('#sesQ').addEventListener('input', sesRender);
 $('#sesList').addEventListener('click', e => { const x = e.target.closest('[data-x]'); if (x) { e.stopPropagation(); closeTab(x.dataset.x); return open.length ? sesRender() : M.classList.remove('open'); } const l = e.target.closest('[data-id]'); if (l) { M.classList.remove('open'); act = l.dataset.id; all(); sess.get(act)?.term.focus(); } });
 $('#sesOthers').onclick = () => { open.filter(i => i !== act).forEach(closeTab); M.classList.remove('open'); };
 $('#sesAll').onclick = () => { [...open].forEach(closeTab); M.classList.remove('open'); };
-$('#tAdd').onclick = openPal; $('#nAdd').onclick = () => openAdd(null); $('#nKeys').onclick = () => { renderKeys(); openOv('#keyOv'); }; $('#nSet').onclick = openSet; $('#nTheme').onclick = openTheme;
+$('#tAdd').onclick = openPal; $('#nAdd').onclick = () => openAdd(null); $('#nKeys').onclick = () => { renderKeys(); openOv('#keyOv'); }; $('#nSet').onclick = openSet;
 
 /* ================= фон: шейдер Velaris ================= */
 const hex = h => [0, 2, 4].map(i => parseInt(h.slice(1 + i, 3 + i), 16) / 255);
@@ -640,7 +650,7 @@ async function applyTerms() {
 function applyT() {
   const set = (k, v) => W.style.setProperty(k, v);
   set('--bg', T.bg); set('--acc', T.acc); set('--accI', lum(T.acc) > .45 ? '#10122a' : '#ffffff'); set('--ink', T.ink); set('--mute', T.mute);
-  set('--glass', rgba(T.panel, T.glass / 100)); set('--pane', rgba(T.panel, .97)); set('--blur', T.blur + 'px'); set('--ui', UIF[T.uiFont]?.[1] || UIF.segoe[1]); set('--disp', UIF[T.uiFont]?.[1] || UIF.segoe[1]);
+  set('--glass', rgba(T.panel, T.glass / 100)); set('--pane', rgba(T.panel, .985)); set('--blur', T.blur + 'px'); set('--ui', UIF[T.uiFont]?.[1] || UIF.segoe[1]); set('--disp', UIF[T.uiFont]?.[1] || UIF.segoe[1]);
   set('--mono', MF[T.tFont]?.[1] || MF.cascadia[1]); set('--fs', T.tSize + 'px'); set('--lh', Math.max(1.3, T.tLine)); set('--ls', T.tSpace + 'px'); set('--tw', T.tWeight); set('--lig', 'none');
   set('--term', rgba(T.tBase, T.tBg / 100));
   ['tText:t-ink', 'tPrompt:t-prompt', 'tCmd:t-cmd', 'tOk:t-ok', 'tWarn:t-warn', 'tErr:t-err', 'tInfo:t-info', 'tMute:t-mute', 'caret:caret'].forEach(x => { const [k, v] = x.split(':'); set('--' + v, T[k]); });
@@ -650,7 +660,7 @@ function applyT() {
   if (gl && L) { gl.uniform3f(L.bg, ...hex(T.bg)); gl.uniform3fv(L.colors, new Float32Array([T.c1, T.c2, T.c3, T.c4].flatMap(hex))); gl.uniform1f(L.grain, T.grain); gl.uniform1f(L.dim, T.dim); }
   S.theme = T; saveSettings(); applyTerms();
 }
-let dwTab = 'th';
+let dwTab = 'gen';
 const clr = (k, l) => `<div class="row"><span>${l}</span><div class="clr"><input type="color" data-k="${k}" value="${esc(T[k])}" aria-label="${esc(l)}"><input type="text" data-hx="${k}" value="${esc(T[k])}" maxlength="7" spellcheck="false" aria-label="${esc(l)}, код цвета"></div></div>`;
 const UNITS = { speed: '×', glass: '%', blur: ' пк', zoom: '%', tSize: ' пт', tSpace: ' пк', tBg: '%' };
 const rng = (k, l, min, max, st) => `<div class="row"><span>${l}</span><div class="rg"><input type="range" data-k="${k}" min="${min}" max="${max}" step="${st}" value="${T[k]}" aria-label="${esc(l)}"><small data-v="${k}">${T[k]}${UNITS[k] || ''}</small></div></div>`;
@@ -660,6 +670,8 @@ const NUM = new Set(['tWeight', 'scrollback']);
 const swatch = t => `linear-gradient(135deg,${t.c1},${t.c2} 55%,${t.c3})`;
 function dwRender() {
   const b = $('#dwb'); $$('#dwSeg button').forEach(x => x.classList.toggle('act', x.dataset.t === dwTab));
+  const look = dwTab !== 'gen'; $('#pv').hidden = !look; $('.dwf').hidden = !look;
+  if (!look) { b.innerHTML = genHTML(); return bindGen(); }
   if (dwTab === 'th') {
     const pre = PRESETS.map(([id, n, o]) => ({ id, n, t: { ...DEF_T, ...o } })), my = (S.myThemes || []).map(x => ({ id: x.id, n: x.n, t: { ...DEF_T, ...x.t } }));
     b.innerHTML = `<div class="sub">Готовые</div><div class="thm">${pre.map(x => `<button class="th${T.preset === x.id ? ' act' : ''}" data-th="${x.id}"><i style="background:${swatch(x.t)}"></i><b>${esc(x.n)}</b></button>`).join('')}</div><div class="sub">Мои темы</div>` +
@@ -688,7 +700,8 @@ $('#dwb').addEventListener('click', e => {
   T = { ...DEF_T, ...(p ? p[2] : m.t), preset: id }; applyT(); dwRender(); pvRender();
 });
 $('#dwSeg').onclick = e => { const b = e.target.closest('button'); if (b) { dwTab = b.dataset.t; dwRender(); } };
-function openTheme() { W.classList.remove('navopen'); pvRender(); dwRender(); $('#dw').classList.add('open'); }
+function openPanel(tab) { W.classList.remove('navopen'); $$('.ov.open').forEach(o => closeOv(o)); dwTab = tab; pvRender(); dwRender(); $('#dw').classList.add('open'); }
+const openTheme = () => openPanel('th');
 $('#dwX').onclick = () => $('#dw').classList.remove('open');
 $('#dwRes').onclick = () => ask('Вернуть оформление по умолчанию?', 'Цвета, шрифты и размеры станут как при первом запуске. Ваши сохранённые темы останутся.', () => { T = { ...DEF_T }; applyT(); dwRender(); pvRender(); }, 'Сбросить');
 $('#dwSave').onclick = () => { const name = 'Моя тема ' + ((S.myThemes || []).length + 1); const { preset, ...t } = T; S.myThemes = [...(S.myThemes || []), { id: 'my' + uid(), n: name, t }]; T.preset = S.myThemes[S.myThemes.length - 1].id; saveSettings(); dwTab = 'th'; dwRender(); toast(`Сохранено: «${name}»`); };
