@@ -1,12 +1,22 @@
 name: Релиз
 
-# Запускается, когда в репозиторий отправлен тег вида v0.1.0.
-# Собирает установщики для Windows из открытого кода, публикует черновик релиза,
+# Запускается кнопкой: Actions → «Релиз» → Run workflow (указать версию),
+# или когда в репозиторий отправлен тег вида v0.1.0.
+# Собирает установщики для Windows из открытого кода, создаёт черновик релиза,
 # прикладывает SHA256-суммы и подписанное подтверждение происхождения сборки.
+# Черновик видит только владелец — люди увидят релиз после «Publish release».
 
 on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Версия без буквы v, например 0.1.0 (должна совпадать с версией в tauri.conf.json)'
+        required: true
   push:
     tags: ['v*']
+
+env:
+  TAG: ${{ github.event_name == 'workflow_dispatch' && format('v{0}', inputs.version) || github.ref_name }}
 
 permissions:
   contents: write
@@ -24,18 +34,25 @@ jobs:
           node-version: 22
           cache: npm
       - uses: dtolnay/rust-toolchain@stable
+      - name: Версия совпадает с tauri.conf.json
+        shell: pwsh
+        run: |
+          $v = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          if ("v$v" -ne $env:TAG) { throw "Версия $env:TAG не совпадает с tauri.conf.json ($v)" }
       - name: Зависимости интерфейса
         run: npm ci
       - name: Тесты
         working-directory: src-tauri
         run: cargo test --locked
       - name: Сборка и черновик релиза
+        id: tauri
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          tagName: ${{ github.ref_name }}
-          releaseName: RemnaTerm ${{ github.ref_name }}
+          tagName: ${{ env.TAG }}
+          releaseName: RemnaTerm ${{ env.TAG }}
+          releaseCommitish: ${{ github.sha }}
           releaseBody: |
             Установщик для Windows 10 и 11: файл `RemnaTerm_…_x64-setup.exe`.
             Проверка подлинности — в разделе «Проверка подлинности» в README.
@@ -48,7 +65,7 @@ jobs:
           $lines = $files | ForEach-Object { "{0}  {1}" -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name }
           $lines | Set-Content -Encoding ascii SHA256SUMS.txt
           Get-Content SHA256SUMS.txt
-          gh release upload "${{ github.ref_name }}" SHA256SUMS.txt --clobber
+          curl.exe -sSf -X POST -H "Authorization: Bearer $env:GH_TOKEN" -H "Accept: application/vnd.github+json" -H "Content-Type: text/plain" --data-binary "@SHA256SUMS.txt" "https://uploads.github.com/repos/${{ github.repository }}/releases/${{ steps.tauri.outputs.releaseId }}/assets?name=SHA256SUMS.txt" | Out-Null
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Подтверждение происхождения сборки
