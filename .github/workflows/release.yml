@@ -34,13 +34,20 @@ jobs:
           node-version: 22
           cache: npm
       - uses: dtolnay/rust-toolchain@stable
-      - name: Ключ подписи обновлений задан
+      - name: Подпись обновлений
+        id: sign
         shell: pwsh
         env:
           K: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
         run: |
-          if (-not $env:K) { throw "Нет секрета TAURI_SIGNING_PRIVATE_KEY — см. раздел «Обновления» в SECURITY.md" }
-          if ((Get-Content src-tauri/tauri.conf.json -Raw) -match 'REPLACE_WITH_UPDATER_PUBLIC_KEY') { throw "В tauri.conf.json не указан публичный ключ обновлений" }
+          $pub = (Get-Content src-tauri/tauri.conf.json -Raw) -notmatch 'REPLACE_WITH_UPDATER_PUBLIC_KEY'
+          if ($env:K -and $pub) {
+            "args=--config src-tauri/tauri.updater.conf.json" >> $env:GITHUB_OUTPUT
+            "Обновления будут подписаны."
+          } else {
+            "args=" >> $env:GITHUB_OUTPUT
+            "::warning::Ключ подписи обновлений не настроен — релиз соберётся без автообновления. См. SECURITY.md, раздел «Обновления»."
+          }
       - name: Версия совпадает с tauri.conf.json
         shell: pwsh
         run: |
@@ -60,7 +67,7 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
-          args: --config src-tauri/tauri.updater.conf.json
+          args: ${{ steps.sign.outputs.args }}
           includeUpdaterJson: true
           updaterJsonPreferNsis: true
           tagName: ${{ env.TAG }}
