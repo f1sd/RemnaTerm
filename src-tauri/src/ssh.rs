@@ -269,13 +269,30 @@ async fn run(
     let _ = ev.send(Ev::Status { s: "auth".into() });
     let mut ok = false;
     if let Some(text) = &p.key {
-        let key = keys::load(text)?;
-        let hash = handle.best_supported_rsa_hash().await.ok().flatten().flatten();
-        ok = handle
-            .authenticate_publickey(&p.user, PrivateKeyWithHashAlg::new(Arc::new(key), hash))
-            .await
-            .map(|r| r.success())
-            .unwrap_or(false);
+        let key = Arc::new(keys::load(text)?);
+        // Для RSA-ключей сервер может не сообщить, какие подписи он принимает.
+        // Пробуем по очереди: подсказку сервера, SHA-512, SHA-256 и старый SHA-1.
+        let mut hashes: Vec<Option<HashAlg>> = Vec::new();
+        if key.algorithm().is_rsa() {
+            let best = handle.best_supported_rsa_hash().await.ok().flatten().flatten();
+            for h in [best, Some(HashAlg::Sha512), Some(HashAlg::Sha256), None] {
+                if !hashes.contains(&h) {
+                    hashes.push(h);
+                }
+            }
+        } else {
+            hashes.push(None);
+        }
+        for h in hashes {
+            ok = handle
+                .authenticate_publickey(&p.user, PrivateKeyWithHashAlg::new(key.clone(), h))
+                .await
+                .map(|r| r.success())
+                .unwrap_or(false);
+            if ok {
+                break;
+            }
+        }
     }
     if !ok {
         if let Some(pw) = &p.password {

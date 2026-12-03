@@ -228,3 +228,7 @@ input[type=range]{accent-color:var(--acc);width:160px}
 .chk input{width:18px;height:18px;accent-color:var(--acc)}
 .term .empty-sess{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute)}
 #lockBtn{display:grid}
+
+.authb{border:0;background:none;color:inherit;font:inherit;padding:0 4px;margin:0 -4px;border-radius:4px;cursor:pointer}.authb:hover{background:var(--g2);color:var(--ink)}
+.updb{border:0;border-radius:4px;background:var(--acc)!important;color:var(--accI)!important;font-weight:600;padding:1px 8px!important}
+#cfP{white-space:pre-line}

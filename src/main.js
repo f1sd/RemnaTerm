@@ -16,6 +16,9 @@ import { Terminal } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
 import { Unicode11Addon } from '@xterm/addon-unicode11';
 import { FX_VS, FX_FS } from './shader.js';
+import { check as checkUpdate } from '@tauri-apps/plugin-updater';
+import { relaunch } from '@tauri-apps/plugin-process';
+import { getVersion } from '@tauri-apps/api/app';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -153,7 +156,12 @@ function onEvent(s, sid, ev) {
       break;
     case 'hostKey': hostKeyAsk(s, ev); break;
     case 'hostKeyChanged': hostKeyChanged(s, ev); break;
-    case 'needPassword': s.state = 'wait'; tabs(); askPassword(s, ev.retry); break;
+    case 'needPassword': {
+      s.state = 'wait'; tabs();
+      const k = srv && srv.auth !== 'pass' ? kOf(srv.auth) : null;
+      if (k && ev.retry) tw(s, `Ключ «${k.name}» (${k.fp}) сервер не принял. Проверьте, что его публичная часть есть на сервере в ~/.ssh/authorized_keys.\n`, 33);
+      askPassword(s, ev.retry); break;
+    }
     case 'data': s.term.write(b64bytes(ev.d)); break;
     case 'passwordSaved': savedPw.add(s.id); toast('Пароль сохранён в хранилище'); info(); break;
     case 'error': tw(s, ev.m + '\n', 31); break;
@@ -200,10 +208,16 @@ function askPassword(s, retry) {
   const k = usedKey || D.keys[0];
   $('#pwKeyL').hidden = !k; $('#pwKey').checked = !!k; $('#pwKey').dataset.k = k?.id || '';
   $('#pwKeyT').textContent = k ? `После входа поставить ключ «${k.name}» на сервер` : '';
+  $('#pwAlt').hidden = !D.keys.length;
+  $('#pwKeySel').innerHTML = D.keys.map(x => `<option value="${esc(x.id)}"${x.id === (usedKey ? D.keys.find(y => y.id !== usedKey.id)?.id : k?.id) ? ' selected' : ''}>«${esc(x.name)}» · ${esc(x.type.replace('ssh-', ''))}</option>`).join('');
   $('#pwOv')._cancel = () => { if (pwFor) { pwFor.state = 'closed'; tw(pwFor, 'Вход отменён. Нажмите Enter, чтобы попробовать снова.\n'); tabs(); pwFor = null; } };
   openOv('#pwOv');
 }
 $('#pwF').onsubmit = e => { e.preventDefault(); $('#pwOk').click(); };
+$('#pwKeyGo').onclick = () => {
+  const s = pwFor; if (!s) return; const srv = sOf(s.id), kid = $('#pwKeySel').value; if (!srv || !kid) return;
+  srv.auth = kid; saveData(); pwFor = null; $('#pwOv')._cancel = null; closeOv($('#pwOv')); info(); connect(s);
+};
 $('#pwOk').onclick = () => {
   const s = pwFor, pw = $('#pwIn').value; if (!s || !pw) return $('#pwIn').focus();
   pwFor = null; $('#pwOv')._cancel = null; closeOv($('#pwOv'));
@@ -283,17 +297,19 @@ const STATE_T = { ready: 'подключено', wait: 'подключение�
 function info() {
   const s = sOf(act); if (!s) return;
   const g = gOf(s.group), k = kOf(s.auth), st = sess.get(act)?.state || 'idle';
-  $('#info').innerHTML = `<span><b>${esc(s.user)}@${esc(s.host)}</b>:${s.port}</span><span>${esc(g?.name || '')}</span><span>${k ? 'ключ «' + esc(k.name) + '»' : savedPw.has(s.id) ? 'пароль сохранён' : 'вход по паролю'}</span><span style="color:var(--t-${st === 'ready' ? 'ok' : st === 'closed' ? 'err' : 'warn'})">${STATE_T[st]}</span>`;
+  $('#info').innerHTML = `<span><b>${esc(s.user)}@${esc(s.host)}</b>:${s.port}</span><span>${esc(g?.name || '')}</span><button class="authb" id="authB" title="Изменить способ входа">${k ? 'ключ «' + esc(k.name) + '»' : savedPw.has(s.id) ? 'пароль сохранён' : 'вход по паролю'} ▾</button><span style="color:var(--t-${st === 'ready' ? 'ok' : st === 'closed' ? 'err' : 'warn'})">${STATE_T[st]}</span>`;
   $('#snips').innerHTML = D.snippets.filter(x => !x.g || x.g === s.group).map(x => `<button class="chip${x.dz ? ' dz' : ''}" data-sn="${esc(x.id)}" title="${esc(x.cmd)} · правый клик — изменить или удалить">${esc(x.name)}</button>`).join('') + '<button class="chip add" id="snAdd">+ команда</button>';
   const gx = D.servers.filter(x => x.group === s.group).length, cur = $('#bc').value;
   $('#bc').innerHTML = `<option value="one">только сюда</option>` + (gx > 1 ? `<option value="grp">на группу «${esc(g?.name)}» (${gx})</option>` : '') + (D.servers.length > 1 ? `<option value="all">на все серверы (${D.servers.length})</option>` : '');
   if ([...$('#bc').options].some(o => o.value === cur)) $('#bc').value = cur;
 }
+$('#info').addEventListener('click', e => { if (e.target.closest('#authB')) { openAdd(act); setTimeout(() => $('#aAuth').focus(), 60); } });
 function sbar() {
   const s = sOf(act);
   $('#sbar').innerHTML = `<span>${D.servers.length} ${plural(D.servers.length, 'сервер', 'сервера', 'серверов')} · ${[...sess.values()].filter(x => x.state === 'ready').length} подключено</span>` + (s ? `<span>${esc(s.user)}@${esc(s.host)}:${s.port} · UTF-8</span>` : '') +
-    `<span class="sp"><kbd>Ctrl K</kbd> поиск · <kbd>Alt N</kbd> сервер · <kbd>Ctrl Shift C/V</kbd> копировать/вставить</span><button id="sbFx">Фон: ${fxOn ? 'вкл' : 'выкл'}</button>`;
+    `<span class="sp">${upd ? `<button id="sbUpd" class="updb">Обновить до ${esc(upd.version)}</button> ` : ''}<kbd>Ctrl K</kbd> поиск · <kbd>Alt N</kbd> сервер · <kbd>Ctrl Shift C/V</kbd> копировать/вставить</span><button id="sbFx">Фон: ${fxOn ? 'вкл' : 'выкл'}</button>`;
   $('#sbFx').onclick = () => setFx(!fxOn);
+  $('#sbUpd') && ($('#sbUpd').onclick = askUpdate);
 }
 function all() {
   if (!D) return;
@@ -355,7 +371,7 @@ $('#qa').addEventListener('submit', e => {
 
 /* ----- ключи ----- */
 const installCmd = k => `mkdir -p ~/.ssh && echo '${k.pub}' >> ~/.ssh/authorized_keys && chmod 700 ~/.ssh && chmod 600 ~/.ssh/authorized_keys`;
-const keyHTML = (k, del) => `<div class="key"><b>${esc(k.name)}</b> <span style="color:var(--mute);font-size:12.5px">${esc(k.type)}</span>${del ? `<button class="btn ghost dz" data-kdel="${esc(k.id)}" style="float:right;height:28px;padding:0 10px">Удалить</button>` : ''}<small>${esc(k.fp)}</small>
+const keyHTML = (k, del) => `<div class="key"><b>${esc(k.name)}</b> <span style="color:var(--mute);font-size:12.5px">${esc(k.type)}</span>${del ? `<button class="btn ghost dz" data-kdel="${esc(k.id)}" style="float:right;height:28px;padding:0 10px">Удалить</button><button class="btn" data-kall="${esc(k.id)}" style="float:right;height:28px;padding:0 10px;margin-right:6px">Для всех серверов</button>` : ''}<small>${esc(k.fp)}</small>
   <div class="code sel">${esc(installCmd(k))}<button data-cp="${esc(installCmd(k))}">Копировать</button></div><span style="font-size:12px;color:var(--mute)">Выполните один раз на каждом сервере — или просто войдите по паролю: RemnaTerm предложит поставить ключ сам.</span></div>`;
 const nextKeyName = base => D.keys.length ? (base || 'Ключ') + ' ' + (D.keys.length + 1) : 'Основной';
 const keyOpts = `<button class="opt" data-ko="find"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="9" cy="9" r="5.5"/><path d="m13 13 4 4"/></svg><span><b>Найти ключи на компьютере</b><small>Посмотрим в папке C:\\Users\\Вы\\.ssh</small></span></button><div class="lk-list" id="kFound" hidden></div>
@@ -376,7 +392,11 @@ function withPassphrase(fn) {
 }
 $('#ppF').onsubmit = e => { e.preventDefault(); ppRetry && ppRetry(); };
 $('#ppOk').onclick = () => ppRetry && ppRetry();
-function addKeyMeta(m) { D.keys.push(m); D.servers.forEach(s => { if (s.auth === 'pass' && !savedPw.has(s.id) && D.keys.length === 1) s.auth = m.id; }); saveData(); toast(`Ключ «${m.name}» добавлен`); return m; }
+function addKeyMeta(m) { D.keys.push(m); saveData(); setTimeout(() => offerKey(m), 300); toast(`Ключ «${m.name}» добавлен`); return m; }
+function offerKey(k) {
+  const xs = D.servers.filter(s => s.auth === 'pass' || !kOf(s.auth)); if (!xs.length || !W.classList.contains('pre') && $$('.ov.open').some(o => o.id !== 'keyOv')) return;
+  ask(`Входить по ключу «${k.name}»?`, `${xs.length} ${plural(xs.length, 'сервер сейчас входит', 'сервера сейчас входят', 'серверов сейчас входят')} по паролю. Переключить их на этот ключ? Если ключа нет на сервере, RemnaTerm спросит пароль и поставит ключ сам.`, () => { xs.forEach(s => { s.auth = k.id; }); saveData(); all(); toast('Готово'); }, 'Переключить');
+}
 function bindKeyOpts(root, done) {
   const imp = p => p.then(m => done(addKeyMeta(m))).catch(e => { if (errText(e) !== 'Отменено') toast(errText(e)); });
   root.querySelectorAll('[data-ko]').forEach(b => b.onclick = () => {
@@ -393,7 +413,7 @@ function bindKeyOpts(root, done) {
   root.querySelector('#kImpB').onclick = () => { const text = root.querySelector('#kTxt').value; imp(withPassphrase(pp => invoke('key_import', { text, passphrase: pp, name: nextKeyName('Импорт') }))); };
 }
 function renderKeys() { const b = $('#keyBox'); b.innerHTML = (D.keys.length ? D.keys.map(k => keyHTML(k, true)).join('') : '') + `<div style="font-weight:600;margin:12px 0 8px">${D.keys.length ? 'Добавить ещё' : 'Добавьте ключ'}</div>` + keyOpts; bindKeyOpts(b, () => { renderKeys(); info(); }); }
-$('#keyBox').addEventListener('click', e => { const d = e.target.closest('[data-kdel]'); if (!d) return; const k = kOf(d.dataset.kdel); ask(`Удалить ключ «${k.name}»?`, 'Он исчезнет из хранилища. Серверы с этим ключом будут спрашивать пароль.', () => invoke('key_delete', { id: k.id }).then(() => { D.keys = D.keys.filter(x => x.id !== k.id); D.servers.forEach(s => { if (s.auth === k.id) s.auth = 'pass'; }); saveData(); renderKeys(); info(); }).catch(e => toast(errText(e))), 'Удалить'); });
+$('#keyBox').addEventListener('click', e => { const a = e.target.closest('[data-kall]'); if (a) { const k = kOf(a.dataset.kall); return ask(`Входить по ключу «${k.name}» на все серверы?`, `Ключ будет выбран для всех ${D.servers.length} серверов. Если его нет на каком-то сервере, RemnaTerm спросит пароль и поставит ключ сам.`, () => { D.servers.forEach(s => { s.auth = k.id; }); saveData(); all(); toast('Готово'); }, 'Да, для всех'); } const d = e.target.closest('[data-kdel]'); if (!d) return; const k = kOf(d.dataset.kdel); ask(`Удалить ключ «${k.name}»?`, 'Он исчезнет из хранилища. Серверы с этим ключом будут спрашивать пароль.', () => invoke('key_delete', { id: k.id }).then(() => { D.keys = D.keys.filter(x => x.id !== k.id); D.servers.forEach(s => { if (s.auth === k.id) s.auth = 'pass'; }); saveData(); renderKeys(); info(); }).catch(e => toast(errText(e))), 'Удалить'); });
 
 /* ----- быстрые команды ----- */
 let snEdit = null;
@@ -435,15 +455,20 @@ function genHTML() {
     <div class="row"><span>Заблокировать сейчас<small style="display:block;text-align:left;font:12px var(--ui)">${hasPw ? 'Понадобится мастер-пароль' : 'Мастер-пароль не задан'}</small></span><button class="btn" id="sLock"${hasPw ? '' : ' disabled'}>Заблокировать</button></div>
     <div class="sub">Ключи</div>
     <div class="row"><span>SSH-ключи<small style="display:block;text-align:left;font:12px var(--ui)">${D ? D.keys.length + ' ' + plural(D.keys.length, 'ключ', 'ключа', 'ключей') : ''}</small></span><button class="btn" id="sKeys">Открыть</button></div>
+    <div class="sub">Обновления</div>
+    <div class="row"><span>Версия ${esc(appVer)}<small style="display:block;text-align:left;font:12px var(--ui)">${upd ? 'Доступна версия ' + esc(upd.version) : 'Обновления проверяются по подписи разработчика'}</small></span><button class="btn${upd ? ' pri' : ''}" id="sUpd">${upd ? 'Обновить' : 'Проверить'}</button></div>
+    <div class="row"><span>Проверять при запуске</span><input type="checkbox" class="sw" id="sUpdAuto"${S.autoUpdate !== false ? ' checked' : ''} aria-label="Проверять обновления при запуске"></div>
     <div class="sub">Данные</div>
     <div class="row"><span>Удалить все данные<small style="display:block;text-align:left;font:12px var(--ui)">Серверы, ключи и пароль. Снова откроется первый запуск.</small></span><button class="btn dz" id="sReset">Удалить</button></div>
-    <p style="color:var(--mute);font-size:12px;margin:16px 0 0">RemnaTerm 0.1.0 · GPL-3.0 · github.com/f1sd/RemnaTerm</p>`;
+    <p style="color:var(--mute);font-size:12px;margin:16px 0 0">RemnaTerm ${esc(appVer)} · GPL-3.0 · github.com/f1sd/RemnaTerm</p>`;
 }
 function bindGen() {
   $('#sHello').onchange = e => { const on = e.target.checked; invoke('vault_set_hello', { on }).then(refreshStatus).then(() => { toast(on ? 'Windows Hello включён' : 'Windows Hello выключен'); dwRender(); }).catch(err => { e.target.checked = !on; toast(errText(err)); }); };
   $('#sAuto').onchange = e => { S.autolock = +e.target.value; saveSettings(); };
   $('#sLock').onclick = () => { $('#dw').classList.remove('open'); lockApp(); };
   $('#sKeys').onclick = () => { renderKeys(); openOv('#keyOv'); };
+  $('#sUpd').onclick = () => upd ? askUpdate() : checkUpdates(true);
+  $('#sUpdAuto').onchange = e => { S.autoUpdate = e.target.checked; saveSettings(); };
   $('#sReset').onclick = () => ask('Удалить все данные?', 'Серверы, ключи, сохранённые пароли и мастер-пароль будут удалены с этого компьютера. Отменить нельзя.', async () => { $('#dw').classList.remove('open'); closeAllSessions(); await invoke('vault_reset').catch(e => toast(errText(e))); D = null; await refreshStatus(); startSetup(0); }, 'Удалить всё');
 }
 const openSet = () => openPanel('gen');
@@ -543,6 +568,39 @@ const bump = () => { lastAct = Date.now(); };
 ['keydown', 'mousedown', 'mousemove', 'wheel'].forEach(t => addEventListener(t, bump, { passive: true }));
 setInterval(() => { if (D && S.autolock && ST?.hasPassword && Date.now() - lastAct > S.autolock * 60000) lockApp(); }, 20000);
 
+/* ================= обновления ================= */
+// Обновления скачиваются с GitHub Releases. Установщик проверяется по подписи
+// разработчика (ключ в tauri.conf.json) — поддельное обновление не установится.
+let upd = null, appVer = '', updBusy = false;
+getVersion().then(v => { appVer = v; }).catch(() => {});
+async function checkUpdates(manual) {
+  try {
+    const u = await checkUpdate();
+    upd = u || null;
+    if (D && !W.classList.contains('pre')) sbar();
+    if ($('#dw').classList.contains('open') && dwTab === 'gen') dwRender();
+    if (u && manual) askUpdate(); else if (u) toast(`Доступна версия ${u.version} — кнопка «Обновить» внизу справа`); else if (manual) toast('У вас последняя версия');
+  } catch (e) { if (manual) toast('Не удалось проверить обновления: ' + errText(e)); }
+}
+function askUpdate() {
+  if (!upd || updBusy) return;
+  const notes = (upd.body || '').trim().slice(0, 400);
+  ask(`Обновить до версии ${upd.version}?`, (notes ? notes + '\n\n' : '') + 'RemnaTerm скачает обновление, проверит подпись, установит его и перезапустится. Открытые сессии закроются, серверы и ключи сохранятся.', doUpdate, 'Обновить');
+}
+async function doUpdate() {
+  if (!upd || updBusy) return; updBusy = true;
+  let total = 0, got = 0; const label = t => { const b = $('#sbUpd'); if (b) b.textContent = t; };
+  label('Скачиваю обновление…'); toast('Скачиваю обновление…');
+  try {
+    await upd.downloadAndInstall(ev => {
+      if (ev.event === 'Started') total = ev.data.contentLength || 0;
+      else if (ev.event === 'Progress') { got += ev.data.chunkLength; label(total ? `Обновление ${Math.min(100, Math.round(got * 100 / total))}%` : 'Скачиваю…'); }
+      else if (ev.event === 'Finished') label('Устанавливаю…');
+    });
+    closeAllSessions(); await relaunch();
+  } catch (e) { updBusy = false; label(`Обновить до ${upd.version}`); toast('Не удалось обновить: ' + errText(e)); }
+}
+
 /* ================= запуск ================= */
 async function refreshStatus() { ST = await invoke('vault_status'); return ST; }
 async function loadData() {
@@ -551,7 +609,7 @@ async function loadData() {
   if (!D.setup) return startSetup(1);
   enterMain();
 }
-function enterMain() { $('#setup').classList.remove('on'); $('#lock').classList.remove('on'); W.classList.remove('pre'); $('#lockBtn').hidden = !ST?.hasPassword; qaHint(); all(); }
+function enterMain() { $('#setup').classList.remove('on'); $('#lock').classList.remove('on'); W.classList.remove('pre'); $('#lockBtn').hidden = !ST?.hasPassword; qaHint(); all(); if (!enterMain.done && S.autoUpdate !== false) { enterMain.done = true; setTimeout(() => checkUpdates(false), 4000); } }
 
 /* ================= окно ================= */
 function isAppShortcut(e) {

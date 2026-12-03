@@ -34,6 +34,13 @@ jobs:
           node-version: 22
           cache: npm
       - uses: dtolnay/rust-toolchain@stable
+      - name: Ключ подписи обновлений задан
+        shell: pwsh
+        env:
+          K: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          if (-not $env:K) { throw "Нет секрета TAURI_SIGNING_PRIVATE_KEY — см. раздел «Обновления» в SECURITY.md" }
+          if ((Get-Content src-tauri/tauri.conf.json -Raw) -match 'REPLACE_WITH_UPDATER_PUBLIC_KEY') { throw "В tauri.conf.json не указан публичный ключ обновлений" }
       - name: Версия совпадает с tauri.conf.json
         shell: pwsh
         run: |
@@ -49,7 +56,13 @@ jobs:
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Ключ подписи обновлений. Хранится только в секретах репозитория.
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
+          args: --config src-tauri/tauri.updater.conf.json
+          includeUpdaterJson: true
+          updaterJsonPreferNsis: true
           tagName: ${{ env.TAG }}
           releaseName: RemnaTerm ${{ env.TAG }}
           releaseCommitish: ${{ github.sha }}

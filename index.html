@@ -80,6 +80,9 @@
       <label class="chk"><input type="checkbox" id="pwRem"> Запомнить пароль в хранилище</label>
       <label class="chk" id="pwKeyL"><input type="checkbox" id="pwKey" checked> <span id="pwKeyT"></span></label>
     </form>
+    <div id="pwAlt" class="pwalt"><div class="sub" style="margin:16px 0 6px">Или войти по SSH-ключу, без пароля</div>
+      <div style="display:flex;gap:8px"><select class="i" id="pwKeySel" aria-label="SSH-ключ"></select><button class="btn" id="pwKeyGo">По ключу</button></div>
+      <div style="font-size:12px;color:var(--mute);margin-top:6px">Публичная часть ключа должна быть на сервере в ~/.ssh/authorized_keys.</div></div>
     <div class="dr"><button class="btn" data-close>Отмена</button><button class="btn pri" id="pwOk">Войти</button></div>
   </div></div>
   <!-- пароль ключа -->
