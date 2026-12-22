@@ -70,13 +70,13 @@
 Проверьте контрольную сумму: сравните вывод команды со строкой из `SHA256SUMS.txt` в релизе.
 
 ```powershell
-Get-FileHash .\RemnaTerm_0.1.1_x64-setup.exe -Algorithm SHA256
+Get-FileHash .\RemnaTerm_0.1.2_x64-setup.exe -Algorithm SHA256
 ```
 
 Проверьте, что файл собран именно в этом репозитории (нужен [GitHub CLI](https://cli.github.com/)):
 
 ```powershell
-gh attestation verify .\RemnaTerm_0.1.1_x64-setup.exe --repo f1sd/RemnaTerm
+gh attestation verify .\RemnaTerm_0.1.2_x64-setup.exe --repo f1sd/RemnaTerm
 ```
 
 ## Горячие клавиши
